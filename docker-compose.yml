@@ -8,6 +8,7 @@ services:
       SERVER_NAME: ${SERVER_NAME:-Space Engineers Server}
       INSTANCE_NAME: ${INSTANCE_NAME:-SE}
       SE_PORT: ${SE_PORT:-27016}
+      MOD_COLLECTION: ${MOD_COLLECTION:-}
       SKIP_UPDATE: ${SKIP_UPDATE:-0}
     ports:
       # Host and container port must be the same number: the server announces

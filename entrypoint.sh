@@ -90,7 +90,48 @@ PORT=$(printf '%s' "${SE_PORT:-27016}" | tr -cd '0-9')
 sed -i "s|<ServerPort>[^<]*</ServerPort>|<ServerPort>$PORT</ServerPort>|" "$CFG"
 echo "[se] Game port: $PORT/udp"
 
+# ── Mods from Steam Workshop collections ───────────────────────────
+# MOD_COLLECTION: one or more collection IDs (or URLs). On every start the
+# collections are resolved and their items become the mod list of the cfg -
+# the collection is the single source of truth. The server then downloads or
+# updates the mods itself. If Steam cannot be reached or a collection comes
+# back empty, the existing list is kept: starting a world without its mods
+# would delete their blocks.
+if [ -n "${MOD_COLLECTION:-}" ]; then
+  IDS=""
+  for COL in $(printf '%s' "$MOD_COLLECTION" | tr -c '0-9' ' '); do
+    ITEMS=$(curl -fsS -m 20 -d "collectioncount=1&publishedfileids[0]=$COL" \
+              https://api.steampowered.com/ISteamRemoteStorage/GetCollectionDetails/v1/ 2>/dev/null \
+            | grep -o '{"publishedfileid":"[0-9]*","sortorder":[0-9]*,"filetype":0}' \
+            | grep -o '"publishedfileid":"[0-9]*"' | grep -o '[0-9][0-9]*')
+    if [ -z "$ITEMS" ]; then
+      echo "[se] WARNING: collection $COL could not be read (Steam unreachable, wrong ID or not public) - keeping the existing mod list"
+      IDS=""
+      break
+    fi
+    IDS="$IDS $ITEMS"
+  done
+  if [ -n "$IDS" ]; then
+    MODXML="<Mods>$(printf '%s\n' $IDS | awk '!seen[$0]++ { printf "<ModItem><Name>%s.sbm</Name><PublishedFileId>%s</PublishedFileId><PublishedServiceName>Steam</PublishedServiceName></ModItem>", $0, $0 }')</Mods>"
+    # The cfg may be one long line or pretty-printed; perl handles both.
+    MODXML="$MODXML" perl -0pi -e 's{<Mods\s*/>|<Mods>.*?</Mods>}{$ENV{MODXML}}s' "$CFG"
+    echo "[se] Mods from collection(s): $(grep -o "<PublishedFileId>" "$CFG" | wc -l)"
+  fi
+fi
+
 # ── World ──────────────────────────────────────────────────────────
+# A brand-new world is created by the server from the premade checkpoint, and
+# that ignores the mod list of the cfg. With a collection set, copy the
+# checkpoint into Saves ourselves so the sync below adds the mods before the
+# very first start.
+if [ -n "${IDS:-}" ] && ! ls "$INSTANCE_DIR"/Saves/*/Sandbox.sbc >/dev/null 2>&1; then
+  PRE=$(sed -n 's|.*<PremadeCheckpointPath>Z:\([^<]*\)</PremadeCheckpointPath>.*|\1|p' "$CFG" | tr '\\' '/')
+  WN=$(sed -n 's|.*<WorldName>\([^<]*\)</WorldName>.*|\1|p' "$CFG" | tr -cd 'A-Za-z0-9 _-')
+  if [ -f "$PRE/Sandbox.sbc" ] && [ -n "$WN" ]; then
+    cp -r "$PRE" "$INSTANCE_DIR/Saves/$WN"
+    echo "[se] New world '$WN' created from $(basename "$PRE") so the collection mods apply from the first start"
+  fi
+fi
 LAST=$(ls -1dt "$INSTANCE_DIR"/Saves/*/Sandbox.sbc 2>/dev/null | head -n 1)
 if [ -n "$LAST" ]; then
   WORLD=$(basename "$(dirname "$LAST")")

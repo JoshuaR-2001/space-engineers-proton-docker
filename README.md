@@ -54,6 +54,7 @@ Copy `.env.example` to `.env` and adjust. Everything is optional.
 | `SE_PORT` | `27016` | UDP game port, published 1:1 |
 | `SE_CPUS` | `4` | CPU cores the container may use |
 | `SE_MEMORY` | `8g` | Memory limit |
+| `MOD_COLLECTION` | empty | Steam Workshop collection ID(s) or URL(s), comma separated — see below |
 | `SKIP_UPDATE` | `0` | `1` = do not contact Steam on start |
 
 Apply changes with `docker compose up -d`.
@@ -70,6 +71,27 @@ docker volume inspect space-engineers-proton-docker_se-data   # shows the path o
 Edit the file on the host, then `docker compose restart`. On every start the entrypoint copies
 session settings, the mod list (`<Mods>`) and administrators (`<Administrators>`, SteamID64) from
 the cfg into the world save. Without that step the server ignores cfg changes once a world exists.
+
+### Mod pack from a Workshop collection
+
+Put your mods into a (public or unlisted) Steam Workshop collection and set its ID:
+
+```env
+MOD_COLLECTION=1234567890
+```
+
+On every start the collection is read from Steam and its items become the server's mod list;
+the server then downloads new mods and updates existing ones. Change the collection in Steam,
+run `docker compose restart`, done. Several collections can be given, separated by commas.
+
+- The collection **replaces** the `<Mods>` list in the cfg. Mods you add to the cfg by hand are
+  dropped while `MOD_COLLECTION` is set.
+- **Removing a mod from the collection removes its blocks from the world** on the next start.
+- If Steam cannot be reached or the collection is private, the previous list is kept and a
+  warning is logged.
+- Collections inside collections are not followed.
+- With a collection set, a new world is created from the premade checkpoint before the first
+  start, so the mods are active right away.
 
 ### Bringing an existing world
 
