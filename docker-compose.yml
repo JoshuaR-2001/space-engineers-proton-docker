@@ -1,0 +1,23 @@
+services:
+  space-engineers:
+    build: .
+    image: se-proton:local
+    container_name: space-engineers
+    restart: unless-stopped
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-Space Engineers Server}
+      INSTANCE_NAME: ${INSTANCE_NAME:-SE}
+      SE_PORT: ${SE_PORT:-27016}
+      SKIP_UPDATE: ${SKIP_UPDATE:-0}
+    ports:
+      # Host and container port must be the same number: the server announces
+      # the port it listens on to Steam.
+      - "${SE_PORT:-27016}:${SE_PORT:-27016}/udp"
+    volumes:
+      - se-data:/appdata/space-engineers
+    cpus: ${SE_CPUS:-4}
+    mem_limit: ${SE_MEMORY:-8g}
+    stop_grace_period: 30s
+
+volumes:
+  se-data:
