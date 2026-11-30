@@ -278,4 +278,18 @@ echo "[se] Runtime: $(wine --version 2>/dev/null), fsync=${WINEFSYNC:-0}, CPU to
 rm -f "$INSTANCE_DIR"/SpaceEngineersDedicated_*.log
 cd $GAME_DIR/DedicatedServer64
 echo "[se] Starting Space Engineers Dedicated Server (instance: $INST)"
-exec wine SpaceEngineersDedicated.exe -noconsole -ignorelastsession -path "Z:\\appdata\\space-engineers\\instances\\$INST"
+# No exec: the shell stays PID 1 and forwards the stop signal. The server ignores
+# SIGTERM (docker stop), so it used to be killed after the grace period without a
+# final save. On SIGINT (Ctrl+C) it saves the world and exits by itself.
+SE_PID=
+trap 'echo "[se] Stop requested - saving world and shutting down"; [ -n "$SE_PID" ] && kill -INT "$SE_PID" 2>/dev/null' TERM INT
+wine SpaceEngineersDedicated.exe -noconsole -ignorelastsession -path "Z:\\appdata\\space-engineers\\instances\\$INST" &
+SE_PID=$!
+wait "$SE_PID"
+RC=$?
+# wait returns as soon as the signal arrives - keep waiting for the real exit.
+while kill -0 "$SE_PID" 2>/dev/null; do
+  wait "$SE_PID"
+  RC=$?
+done
+exit $RC

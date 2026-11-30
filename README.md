@@ -114,9 +114,10 @@ Steam, and a second server on the default port would hijack the first one's list
 | Update this stack | `git pull && docker compose up -d --build` |
 | Backup | stop the server, then archive `instances/` from the volume |
 
-**Stopping does not save.** `docker compose stop` ends the server process without a final save.
-Type `/save` in the game chat as admin first, or stop right after an autosave (every 10 minutes
-by default) — otherwise the minutes since the last save are lost.
+**Stopping saves the world.** The server itself ignores SIGTERM, so the entrypoint forwards
+`docker compose stop` / `restart` as Ctrl+C (SIGINT): the server saves and exits within a few
+seconds (exit code 0). Images built before this change were killed after the grace period without
+a final save — rebuild once with `docker compose up -d --build`.
 
 ### Reading sim speed
 
@@ -149,7 +150,6 @@ this Wine version, so you can monitor sim speed. Requests are HMAC-SHA1 signed w
 ## Not included
 
 - No web interface, no RCON (the game has none).
-- No save on shutdown (see above).
 - ntsync, the successor of fsync (kernel 6.14+), is not used yet.
 
 ## License and credits
