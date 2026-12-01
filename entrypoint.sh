@@ -285,6 +285,13 @@ SE_PID=
 trap 'echo "[se] Stop requested - saving world and shutting down"; [ -n "$SE_PID" ] && kill -INT "$SE_PID" 2>/dev/null' TERM INT
 wine SpaceEngineersDedicated.exe -noconsole -ignorelastsession -path "Z:\\appdata\\space-engineers\\instances\\$INST" &
 SE_PID=$!
+# The console output above is only a short version. Copy the detailed log file
+# into the container log as well, prefixed so it can be filtered:
+#   docker compose logs | grep -F "[Space Engineers]"
+(
+  while kill -0 "$SE_PID" 2>/dev/null && ! ls "$INSTANCE_DIR"/SpaceEngineersDedicated_*.log >/dev/null 2>&1; do sleep 1; done
+  tail -n +1 -F "$INSTANCE_DIR"/SpaceEngineersDedicated_*.log 2>/dev/null | sed -u 's/\r$//; s/^/[Space Engineers] /'
+) &
 wait "$SE_PID"
 RC=$?
 # wait returns as soon as the signal arrives - keep waiting for the real exit.
@@ -292,4 +299,5 @@ while kill -0 "$SE_PID" 2>/dev/null; do
   wait "$SE_PID"
   RC=$?
 done
+sleep 1  # let the log copy catch the last lines (crash trace) before the container ends
 exit $RC

@@ -19,6 +19,12 @@ services:
     cpus: ${SE_CPUS:-4}
     mem_limit: ${SE_MEMORY:-8g}
     stop_grace_period: 30s
+    # The detailed server log goes into the container log - keep it bounded.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   se-data:

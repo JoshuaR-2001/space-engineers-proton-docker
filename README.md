@@ -109,10 +109,18 @@ Steam, and a second server on the default port would hijack the first one's list
 | Task | Command |
 |---|---|
 | Logs | `docker compose logs -f` |
+| Detailed server log only | `docker compose logs --tail 10000 \| grep -F "[Space Engineers]"` |
+| Short console log only | `docker compose logs -f \| grep -vF "[Space Engineers]"` |
 | Restart | `docker compose restart` |
 | Update the game | `docker compose restart` (SteamCMD runs on every start) |
 | Update this stack | `git pull && docker compose up -d --build` |
 | Backup | stop the server, then archive `instances/` from the volume |
+
+**Debug log.** The server's detailed log file (`SpaceEngineersDedicated_*.log` in the instance
+folder: mod errors, exceptions, statistics) is copied line by line into the container log with the
+prefix `[Space Engineers]`. It survives restarts and crashes there, while the file itself is
+replaced on every start. The container log is capped at 3 × 10 MB (`logging` in
+`docker-compose.yml`).
 
 **Stopping saves the world.** The server itself ignores SIGTERM, so the entrypoint forwards
 `docker compose stop` / `restart` as Ctrl+C (SIGINT): the server saves and exits within a few
