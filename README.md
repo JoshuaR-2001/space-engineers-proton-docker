@@ -108,24 +108,41 @@ Steam, and a second server on the default port would hijack the first one's list
 
 | Task | Command |
 |---|---|
-| Logs | `docker compose logs -f` |
-| Detailed server log only | `docker compose logs --tail 10000 \| grep -F "[Space Engineers]"` |
-| Short console log only | `docker compose logs -f \| grep -vF "[Space Engineers]"` |
+| Logs | `docker compose logs -f` (see [Reading the logs](#reading-the-logs)) |
 | Restart | `docker compose restart` |
 | Update the game | `docker compose restart` (SteamCMD runs on every start) |
 | Update this stack | `git pull && docker compose up -d --build` |
 | Backup | stop the server, then archive `instances/` from the volume |
 
-**Debug log.** The server's detailed log file (`SpaceEngineersDedicated_*.log` in the instance
-folder: mod errors, exceptions, statistics) is copied line by line into the container log with the
-prefix `[Space Engineers]`. It survives restarts and crashes there, while the file itself is
-replaced on every start. The container log is capped at 3 × 10 MB (`logging` in
-`docker-compose.yml`).
-
 **Stopping saves the world.** The server itself ignores SIGTERM, so the entrypoint forwards
 `docker compose stop` / `restart` as Ctrl+C (SIGINT): the server saves and exits within a few
 seconds (exit code 0). Images built before this change were killed after the grace period without
 a final save — rebuild once with `docker compose up -d --build`.
+
+### Reading the logs
+
+```bash
+# Follow everything live (Ctrl+C only leaves the view, the server keeps running)
+docker compose logs -f --tail 100
+
+# Follow only the detailed Space Engineers log live
+docker compose logs -f --tail 100 | grep -F "[Space Engineers]"
+
+# Read the last 10,000 lines of it
+docker compose logs --tail 10000 | grep -F "[Space Engineers]"
+
+# Save it to a file, e.g. for a bug report
+docker compose logs --no-color | grep -F "[Space Engineers]" > se.log
+
+# Only the short console output, without the detailed log
+docker compose logs -f | grep -vF "[Space Engineers]"
+```
+
+The lines with the prefix `[Space Engineers]` are the server's detailed log file
+(`SpaceEngineersDedicated_*.log` in the instance folder: mod errors, exceptions, statistics),
+copied line by line into the container log. They survive restarts and crashes there, while the
+file itself is replaced on every start. The container log is capped at 3 × 10 MB (`logging` in
+`docker-compose.yml`).
 
 ### Updating
 
