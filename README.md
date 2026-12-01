@@ -127,6 +127,25 @@ replaced on every start. The container log is capped at 3 × 10 MB (`logging` in
 seconds (exit code 0). Images built before this change were killed after the grace period without
 a final save — rebuild once with `docker compose up -d --build`.
 
+### Updating
+
+```bash
+cd space-engineers-proton-docker
+git pull
+docker compose up -d --build
+```
+
+This rebuilds the image and restarts the server once (the world is saved on stop). World, config
+and mods live in the `se-data` volume and are kept.
+
+Keep your own settings in `.env`, which `git pull` never touches. If you edited
+`docker-compose.yml` directly, `git pull` may refuse to update; move those settings to `.env` and
+run `git checkout docker-compose.yml` first. This matters most for the port: `SE_PORT` is used
+in two places of the compose file, and changing only one of them leaves the server without a
+published port.
+
+A new **game** version needs no update of this stack: `docker compose restart` is enough.
+
 ### Reading sim speed
 
 The VRage Remote API listens on port 8080 inside the container (not published). It works under
